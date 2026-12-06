@@ -7,7 +7,7 @@ on:
       wine_version:
         description: Source Wine release to qualify
         type: choice
-        options: ['11.22', '11.20']
+        options: ['11.22', '11.20', '12.0']
         default: '11.22'
       release_version:
         description: MacGacha Wine version of the qualified build
@@ -23,7 +23,7 @@ permissions:
 env:
   WINE_VERSION: ${{ inputs.wine_version || '11.22' }}
   RELEASE_VERSION: ${{ inputs.release_version || '1.2' }}
-  WINE_SOURCE_LOCK: ${{ inputs.wine_version == '11.20' && 'compat/wine/source-runtime.lock.json' || 'compat/wine/source-runtime-11.22.lock.json' }}
+  WINE_SOURCE_LOCK: ${{ inputs.wine_version == '11.20' && 'compat/wine/source-runtime.lock.json' || format('compat/wine/source-runtime-{0}.lock.json', inputs.wine_version || '11.22') }}
 jobs:
   build:
     runs-on: xcode-27
@@ -69,9 +69,11 @@ jobs:
           cmp "$RUNNER_TEMP/wine-final-a/$candidate_version.tar.xz" "$RUNNER_TEMP/wine-final-b/$candidate_version.tar.xz"
       - name: Probe the unpacked candidate
         run: python3 -I scripts/check-wine.py "$RUNNER_TEMP/wine-final-a" "$RUNNER_TEMP/wine-probe" --deny-read "$RUNNER_TEMP/deps-a" --deny-read "$RUNNER_TEMP/deps-b"
-      - name: Check the Wine 11.22 IOSurface queue
-        if: env.WINE_VERSION == '11.22'
-        run: python3 -I scripts/test-wine-surface-queue.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22" --sanitize-address
+      - name: Check the IOSurface queue
+        if: env.WINE_VERSION != '11.20'
+        run: |
+          tag=$(python3 -I -c 'import json, os; print(json.load(open(os.environ["WINE_SOURCE_LOCK"]))["upstreamTag"])')
+          python3 -I scripts/test-wine-surface-queue.py "$RUNNER_TEMP/wine-a/work/source-archive/$tag" --sanitize-address
       # Evidence is public in this public repository. Do not distribute binaries
       # or source bundles from this qualification workflow.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -87,10 +89,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Prepare verified Wine release assets
-        if: inputs.prepare_draft_release
+        if: inputs.prepare_draft_release && env.WINE_VERSION != '12.0'
         run: python3 -I scripts/prepare-wine-release.py "$RUNNER_TEMP/wine-final-a" "$RUNNER_TEMP/wine-release" --release "wine-${WINE_VERSION}-macgacha-${RELEASE_VERSION}"
       - name: Attach binary and complete sources to a draft prerelease
-        if: inputs.prepare_draft_release
+        if: inputs.prepare_draft_release && env.WINE_VERSION != '12.0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -1,7 +1,7 @@
 # MacGacha Wine qualification
 
 Wine 11.20 evidence below is historical and shipped with 0.3.0. The Wine 11.22
-local candidate and remaining gates are recorded in the final section.
+local candidate and the Wine 12.0-rc1 port are recorded below.
 
 ## Qualified local candidate
 
@@ -299,3 +299,59 @@ Release identity: `wine-11.22-macgacha-1.2`.
 SHA-256: `b808b5bb4d3ec49b1ca9ff5787cb885e966e155353053082470223543a4c1d2e`.
 The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 and 1.1
 keep their own digests and are never relabeled.
+
+## Wine 12.0-rc1 port
+
+The official `wine-12.0-rc1` tag points to
+`42c95e676ec8d00245af5839d39ba330dc6576d0`. The source archive SHA-256 is
+`1ed95bd2335f6c8d576132bdb7b8c98db389085cf56d718ca875a8c3b2381508`.
+The detached signature verified with fingerprint
+`DA23579A74D4AD9AF9D3F945CEFAC8EAAF17519D`. The lock pins the 123-file
+delta and result manifest respectively at
+`fc19433f40ae55ac2e62b92a8c02e386936c727454e2293b984b2bde1b040add` and
+`73703c94b45a3bd98a1b529f4916e3eb2ce7db99bb58717747a7fdce21ca0d11`.
+The Wine 11.22 lock, patch and manifest are unchanged.
+The delta carries the Wine 11.22 version 1.2 frame-generation change: the
+builtin reads `MACGACHA_FSR_FG_NATIVE_DLL` first and falls back to
+`YAAGL_FSR_FG_NATIVE_DLL`.
+
+- **ntdll and win32u.** Keep the Rosetta MXCSR repair after the upstream
+  syscall helper and retain the x86-only protection repair alongside the new
+  execute-fault path. Keep the shared-memory window surface fallback with
+  the new DPI and monitor scale types.
+- **macOS driver.** Keep upstream direct mouse delivery, GCMouse and
+  server-side key repeat. Use warp-corrected Cocoa deltas when GCMouse is
+  inactive and keep clicks and wheel ticks separate from RawInput motion.
+  Drop the superseded mouse queue and focus events. Keep bounded cleanup
+  for the remaining event queue, and retain display notification batching
+  and warp reset on deactivation. Advance the driver ABI for the layout
+  language callback.
+- **Server and loader.** Keep upstream Mach port tracking alongside the
+  inline request buffers. Regenerate all three protocol files from rc1 with
+  the retained cursor and MSync fields. Keep the MacGacha ARM64 wineserver
+  paired with x86 clients. Upstream's native ARM64 app loader is a possible
+  later migration, but requires separate signing, OS and runtime validation.
+
+The build below predates that change, so its archive digest needs a rebuild.
+One full offline build with the existing pinned toolchain and source-built SDK
+finalized as `12.0-rc1-macgacha1-preview1.tar.xz` (92,068,556 bytes).
+SHA-256: `e8fcf7986229eada83d990fc5b7bc80568a4770255b0a2f19a63e4741686c292`.
+The archive and its 4,156-entry inventory verified. The x86_64 loader and
+ARM64 wineserver passed strict signature and version checks. Both source
+locks prepared from scratch. The source preparation and build unit suites,
+the Dock policy check and the MSync and cursor harnesses passed. Both full
+build logs contained the same 38 compiler warning instances in touched files.
+
+The packaged `check-wine.py --deny-read SDK` run verified the SHA-256 and
+inventory but could not complete. The workspace denied Clang temporary-file
+creation in the probe environment and denied the nested sandbox. Separate
+workspace probes loaded the packaged libraries and decoded both H.264 frames,
+but system TLS trust lookup failed with the same error on the 11.22 baseline.
+The real IOSurface harness could not allocate surfaces on either version.
+The queue logic passed AddressSanitizer with stand-in objects.
+
+An independent rebuild and the complete SDK-denied native and Windows probes
+are still pending. Live checks are needed for DXMT and D3DMetal/FSR, Dock
+behavior, IME and both layout aliases, real IOSurface scheduling, and mixed
+pointer devices. A configured GCMouse suppresses Cocoa RawInput motion even
+from other devices. No game or catalog qualification is claimed.
