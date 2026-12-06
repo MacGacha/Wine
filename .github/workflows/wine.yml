@@ -38,9 +38,10 @@ jobs:
         run: |
           set -euo pipefail
           git init --object-format=sha256 "$GITHUB_WORKSPACE"
-          gh auth setup-git
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 origin "$GITHUB_REF"
+          # Pass the token to this fetch only, so later build steps cannot read it from Git config.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Check source and packaging contracts
