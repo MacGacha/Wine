@@ -20,7 +20,7 @@ python3 -I scripts/test-wine-source-preparation.py
 python3 -I scripts/test-wine-dependency-build.py
 ```
 
-Tests that compile probes against Wine require a prepared source tree as their argument. Releases will be published here separately from MacGacha application releases after a full build, dependency audit and game qualification.
+CI runs these offline checks plus `test-prepare-wine-release.py` on every push and pull request. The manual `Wine candidate` workflow builds two independent candidates offline, compares them and can attach the verified archive and complete sources to a draft prerelease in this repository. It never publishes a release. Tests that compile probes against Wine require a prepared source tree as their argument. Releases will be published here separately from MacGacha application releases after a full build, dependency audit and game qualification.
 
 ## License
 

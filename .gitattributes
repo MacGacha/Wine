@@ -1,0 +1,2 @@
+# Unified diff context must preserve the pinned Wine source whitespace.
+compat/wine/wine-11.22-compat.patch -text -whitespace
