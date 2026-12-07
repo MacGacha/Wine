@@ -11,7 +11,7 @@
   "d3dmetal-sidecar/third-party/fidelityfx/Kits/FidelityFX/upscalers/include/ffx_upscale.h": "5d0fed5deaf7e243136c70dac117d6b74c632a6f2d144fa6c3ea30c08b6c7523",
   "dlls/amd_fidelityfx_framegeneration_dx12/Makefile.in": "1995d57c162283a36bbb635ed6efa03dfa9a2aa3e250642260045c007dad6fe9",
   "dlls/amd_fidelityfx_framegeneration_dx12/amd_fidelityfx_framegeneration_dx12.spec": "ff13ea7504883badbcbc2b7d79601c72acd6f40c7ac7ee3bebdfd9e32f893f40",
-  "dlls/amd_fidelityfx_framegeneration_dx12/main.c": "2bf10dd136e1c30cfa6ee95ce02b21ccbc65c7f6b9d95405f30ba9a896dc3fe4",
+  "dlls/amd_fidelityfx_framegeneration_dx12/main.c": "b297f28b9066c8dfd77f08f5d300f6742a36e510b1cbd12cb6ef909f2a3ee3a4",
   "dlls/amd_fidelityfx_framegeneration_dx12/unixlib.c": "e30464d589ea668923cbfa9153a3b96b1e2c813f00d1f1011b7e5bf82472ad08",
   "dlls/amd_fidelityfx_framegeneration_dx12/unixlib.h": "0f7ff270e4c33b09cf1e99d1003772b200d30f072f9ab40e50be71f605600980",
   "dlls/amd_fidelityfx_upscaler_dx12/Makefile.in": "bff1fb13b995e2a778c1ec50802098686bc2ed8257e3c9c35ead5fc2aebd286a",

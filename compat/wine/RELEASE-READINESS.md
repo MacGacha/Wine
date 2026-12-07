@@ -281,3 +281,21 @@ its own digest and is never relabeled. Before catalog integration, the
 keyboard changes were tested live in Global Genshin Impact with modules from
 the same source: Russian, Arabic, Chinese and Japanese typing, and both
 Russian macOS layouts.
+
+## Wine 11.22 version 1.2
+
+Version 1.2 changes only the FidelityFX frame-generation builtin: it reads the
+native DLL path from `MACGACHA_FSR_FG_NATIVE_DLL`, which MacGacha D3DMetal
+v0.1.2 and later export, and falls back to `YAAGL_FSR_FG_NATIVE_DLL` for
+earlier D3DMetal wrappers. Every other file in the compatibility delta is
+unchanged.
+
+The manual Wine workflow built two independent SDK/Wine pairs offline from the
+same locks, produced identical finalized archives, and passed the candidate
+probe and the IOSurface queue check (run 47723821829). D3DMetal v0.1.2 with
+version 1.1 launched Global Genshin Impact and Petit Planet before this change.
+
+Release identity: `wine-11.22-macgacha-1.2`.
+SHA-256: `b808b5bb4d3ec49b1ca9ff5787cb885e966e155353053082470223543a4c1d2e`.
+The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 and 1.1
+keep their own digests and are never relabeled.
