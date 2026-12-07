@@ -1527,7 +1527,7 @@
 +5 cdecl ffxQuery(ptr ptr)
 --- /dev/null
 +++ b/dlls/amd_fidelityfx_framegeneration_dx12/main.c
-@@ -0,0 +1,2198 @@
+@@ -0,0 +1,2200 @@
 +/*
 + * FidelityFX frame-generation builtin.
 + *
@@ -1766,7 +1766,9 @@
 +    path = malloc(32768 * sizeof(*path));
 +    if (!path) return FALSE;
 +    /* Builtin module names are virtual system32 paths, not runtime paths. */
-+    length = GetEnvironmentVariableW(L"YAAGL_FSR_FG_NATIVE_DLL", path, 32768);
++    /* MacGacha D3DMetal wrappers export the first name, earlier wrappers the second. */
++    length = GetEnvironmentVariableW(L"MACGACHA_FSR_FG_NATIVE_DLL", path, 32768);
++    if (!length) length = GetEnvironmentVariableW(L"YAAGL_FSR_FG_NATIVE_DLL", path, 32768);
 +    if (length < 3 || length >= 32768 || path[1] != ':' ||
 +        (path[2] != '\\' && path[2] != '/'))
 +    {
