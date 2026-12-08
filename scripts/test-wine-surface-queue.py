@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("source", type=Path, help="Prepared Wine 11.22 source tree")
+parser.add_argument("source", type=Path, help="Prepared Wine source tree with the MacGacha IOSurface queue")
 parser.add_argument("--sanitize-address", action="store_true")
 args = parser.parse_args()
 ROOT = args.source.resolve()

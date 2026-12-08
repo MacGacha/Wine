@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import re
 from pathlib import Path
 import subprocess
 import tarfile
@@ -79,34 +80,40 @@ class SourcePreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'checksum'):
                 build.prepare_wine_source(lock, cache, root / 'work', inputs)
 
-    def test_1122_ime_delta_honors_open_status_and_is_bound(self):
+    def pinned_delta(self, version):
         inputs = ROOT / 'compat/wine'
-        lock = json.loads((inputs / 'source-runtime-11.22.lock.json').read_text())
+        lock = json.loads((inputs / f'source-runtime-{version}.lock.json').read_text())
         compatibility = lock['compatibility']
         patch = inputs / compatibility['patch']
         manifest = inputs / compatibility['resultManifest']
         self.assertEqual(build.sha(patch), compatibility['sha256'])
         self.assertEqual(build.sha(manifest), compatibility['resultManifestSha256'])
-
-        expected = json.loads(manifest.read_text())
-        source = 'dlls/imm32/ime.c'
-        self.assertIn(source, expected)
-        text = patch.read_text()
-        section = text.split(f'--- a/{source}\n', 1)[1].split('\n--- a/', 1)[0]
-        self.assertIn('-    ret = TRUE; /* TODO: should be ctx->fOpen */', section)
-        self.assertIn('+    ret = ctx->fOpen;', section)
-
-    def test_1122_input_code_page_follows_the_keyboard_layout(self):
-        inputs = ROOT / 'compat/wine'
-        lock = json.loads((inputs / 'source-runtime-11.22.lock.json').read_text())
-        compatibility = lock['compatibility']
-        patch = inputs / compatibility['patch']
-        manifest = inputs / compatibility['resultManifest']
-        self.assertEqual(build.sha(patch), compatibility['sha256'])
-        self.assertEqual(build.sha(manifest), compatibility['resultManifestSha256'])
+        self.assertTrue((inputs / lock['notice']).is_file())
 
         expected = json.loads(manifest.read_text())
         text = patch.read_text()
+        sections = re.findall(r'^--- (a/.+|/dev/null)\n\+\+\+ b/(.+)$', text, re.MULTILINE)
+        self.assertEqual([b for _, b in sections], sorted(expected))
+        self.assertTrue(all(a == f'a/{b}' or (version == '11.22' and a == '/dev/null')
+                            for a, b in sections))
+        return expected, text
+
+    def test_ime_delta_honors_open_status_and_is_bound(self):
+        for version in ('11.22', '12.0'):
+            with self.subTest(version=version):
+                expected, text = self.pinned_delta(version)
+                source = 'dlls/imm32/ime.c'
+                self.assertIn(source, expected)
+                section = text.split(f'--- a/{source}\n', 1)[1].split('\n--- a/', 1)[0]
+                self.assertIn('-    ret = TRUE; /* TODO: should be ctx->fOpen */', section)
+                self.assertIn('+    ret = ctx->fOpen;', section)
+
+    def test_input_code_page_follows_the_keyboard_layout(self):
+        for version in ('11.22', '12.0'):
+            with self.subTest(version=version):
+                self.check_active_layout(*self.pinned_delta(version))
+
+    def check_active_layout(self, expected, text):
         # Both ANSI converters ask the driver for the current alias's language, never a modified HKL or KLID.
         for source, lines in {
             'dlls/user32/message.c': ('NtUserCallNoParam( NtUserCallNoParam_GetKeyboardLayoutLang )',),
