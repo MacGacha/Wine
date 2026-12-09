@@ -48,6 +48,20 @@ A local binary-equivalent A/B restored ordinary English key messages in
 Petit Planet CN without changing the game or its prefix. Chinese composition
 and the full rebuilt runtime still require live qualification.
 
+## Wine 11.22 audio follows the macOS output
+
+The compatibility delta changes `dlls/winecoreaudio.drv/coreaudio.c` so
+shared mono and stereo playback streams use Apple's default-output Audio
+Unit instead of binding an AUHAL unit to the physical endpoint that was
+current when the stream was created. The game then follows the selected
+macOS output, for example after switching to AirPods or returning to the
+game, even when it reopens playback with an earlier endpoint UID. Device
+queries for those streams use the unit's current device with the macOS
+default as a fallback. Capture, exclusive playback and playback above two
+channels keep their physical-device route. The change comes from
+deruta74/MacGacha#226, where it was verified in a live Petit Planet CN
+session across output switches and focus changes.
+
 ## Retained preview3 donor path
 
 The standalone candidate builds Wine 11.20 from the pinned fork with the
