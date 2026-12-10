@@ -21,10 +21,18 @@ def main():
     p.add_argument('candidate', type=Path)
     p.add_argument('output', type=Path)
     p.add_argument('--deny-read', type=Path, action='append', default=[], help='Additional source SDK roots denied to runtime probes')
+    p.add_argument('--check-refresh', action='store_true',
+                   help='Run the patched Wine 11.22 refresh probe in an interactive macOS display session')
     args = p.parse_args()
     candidate = args.candidate.resolve(); output = args.output.absolute()
     if output.exists() or output.is_symlink(): raise ValueError('probe output must be absent')
     receipt = json.loads((candidate / 'receipt.json').read_text())
+    if args.check_refresh:
+        lock = json.loads((ROOT / 'compat/wine/source-runtime-11.22.lock.json').read_text())
+        compatibility = lock['compatibility']
+        build.verify(ROOT / 'compat/wine' / compatibility['patch'], compatibility['sha256'])
+        if receipt['inputs'] != lock:
+            p.error('--check-refresh requires a candidate built with this checkout\'s patched Wine 11.22 lock')
     package = candidate / (receipt['version'] + '.tar.xz')
     expected = (candidate / 'SHA256SUMS').read_text().split()[0]
     build.verify(package, expected)
@@ -47,7 +55,8 @@ def main():
     if source_dependencies: env['MACGACHA_REQUIRE_TRUST'] = '1'
     def run(command, timeout=60, check=True):
         command = list(map(str, command))
-        if command[0].startswith(str(runtime)) or command[0] in (str(output / 'native-probe'), str(output / 'media-probe')):
+        if command[0].startswith(str(runtime)) or command[0] in (
+                str(output / 'native-probe'), str(output / 'media-probe'), str(output / 'display-mode-probe')):
             # Prove these probes do not load the build SDK or installed runtimes.
             blocked = [(candidate / 'work').resolve(), Path('/opt/homebrew'), Path.home() / 'Library/Application Support/MacGacha', *[p.resolve() for p in args.deny_read]]
             profile = '(version 1) (allow default) ' + ' '.join('(deny file-read* (subpath ' + json.dumps(str(p)) + '))' for p in blocked)
@@ -81,6 +90,16 @@ def main():
         command = run([runtime / 'bin/wine', 'cmd', '/c', 'echo MACGACHA_PACKAGED_OK'])
         if 'MACGACHA_PACKAGED_OK' not in command.stdout: raise RuntimeError('Windows command marker missing')
         run([runtime / 'bin/wine', output / 'font-probe.exe'])
+        if args.check_refresh:
+            run([mingw / 'bin/x86_64-w64-mingw32-clang', '-Wall', '-Wextra', '-Werror',
+                 ROOT / 'compat/wine/refresh-probe.c', '-o', output / 'refresh-probe.exe', '-luser32'])
+            run(['/usr/bin/clang', '-Wall', '-Wextra', '-Werror', ROOT / 'compat/wine/display-mode-probe.c',
+                 '-o', output / 'display-mode-probe', '-framework', 'CoreGraphics', '-framework', 'CoreFoundation'])
+            observed = run([output / 'display-mode-probe', '/usr/bin/timeout', '60',
+                            runtime / 'bin/wine', output / 'refresh-probe.exe'], timeout=75, check=False)
+            print(observed.stdout, end='', flush=True)
+            if observed.returncode != 0:
+                raise RuntimeError(f'refresh probe did not pass (exit {observed.returncode}); see results.json')
     finally:
         try:
             stopped = run([runtime / 'bin/wineserver', '-k'], timeout=15, check=False)

@@ -12,8 +12,8 @@ on:
       release_version:
         description: MacGacha Wine version of the qualified build
         type: choice
-        options: ['1.3', '1.2', '1.1', '1.0']
-        default: '1.3'
+        options: ['1.4', '1.3', '1.2', '1.1', '1.0']
+        default: '1.4'
       prepare_draft_release:
         description: Attach the selected verified Wine version and complete sources to a draft prerelease
         type: boolean
@@ -22,7 +22,7 @@ permissions:
   contents: read
 env:
   WINE_VERSION: ${{ inputs.wine_version || '11.22' }}
-  RELEASE_VERSION: ${{ inputs.release_version || '1.3' }}
+  RELEASE_VERSION: ${{ inputs.release_version || '1.4' }}
   WINE_SOURCE_LOCK: ${{ inputs.wine_version == '11.20' && 'compat/wine/source-runtime.lock.json' || 'compat/wine/source-runtime-11.22.lock.json' }}
 jobs:
   build:
@@ -72,6 +72,9 @@ jobs:
       - name: Check the Wine 11.22 IOSurface queue
         if: env.WINE_VERSION == '11.22'
         run: python3 -I scripts/test-wine-surface-queue.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22" --sanitize-address
+      - name: Check the Wine 11.22 refresh-only policy without changing displays
+        if: env.WINE_VERSION == '11.22'
+        run: python3 -I scripts/test-wine-refresh-policy.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22"
       # Evidence is public in this public repository. Do not distribute binaries
       # or source bundles from this qualification workflow.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

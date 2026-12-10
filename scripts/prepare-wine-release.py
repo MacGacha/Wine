@@ -23,6 +23,7 @@ QUALIFIED_RELEASES = {
     'wine-11.22-macgacha-1.2': 'b808b5bb4d3ec49b1ca9ff5787cb885e966e155353053082470223543a4c1d2e',
     'wine-11.22-macgacha-1.3': 'a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797',
 }
+PENDING_RELEASES = ('wine-11.22-macgacha-1.4',)
 
 
 def prepare(candidate, output, expected=QUALIFIED_SHA256, name=NAME):
@@ -57,8 +58,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--release', choices=QUALIFIED_RELEASES, default=NAME)
+    parser.add_argument('--release', choices=(*QUALIFIED_RELEASES, *PENDING_RELEASES), default=NAME)
     args = parser.parse_args()
+    if args.release not in QUALIFIED_RELEASES:
+        parser.error(f'{args.release} has no qualified archive digest; qualify the build before preparing release assets')
     prepare(args.candidate, args.output, QUALIFIED_RELEASES[args.release], name=args.release)
 
 

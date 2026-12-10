@@ -62,6 +62,27 @@ channels keep their physical-device route. The change comes from
 deruta74/MacGacha#226, where it was verified in a live Petit Planet CN
 session across output switches and focus changes.
 
+## Wine 11.22 keeps the macOS refresh rate
+
+Version 1.4 accepts a listed refresh-only request without switching the
+display or capturing the other monitors (deruta74/MacGacha#237). Win32u
+gets the refresh actually in use. Wine still lists all available modes,
+and requests that change resolution keep the existing switch and restore
+behavior. The mode comparison uses Wine's Retina-adjusted dimensions.
+
+Run the policy test against the freshly prepared Wine 11.22 source tree.
+In a logged-in macOS display session, the optional packaged probe selects
+another listed refresh with the same resolution, depth and flags. It checks
+`ENUM_CURRENT_SETTINGS` before and after the request and a NULL restore
+while a native observer checks CoreGraphics modes. It uses a new prefix
+inside the output directory and only accepts a candidate built from this
+checkout's patched lock. Do not run the Windows probe on unpatched Wine.
+
+```sh
+python3 -I scripts/test-wine-refresh-policy.py PREPARED_WINE_SOURCE
+python3 -I scripts/check-wine.py FINAL_CANDIDATE /tmp/wine-refresh-probe --check-refresh
+```
+
 ## Retained preview3 donor path
 
 The standalone candidate builds Wine 11.20 from the pinned fork with the

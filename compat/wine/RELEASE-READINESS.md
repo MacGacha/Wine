@@ -317,3 +317,17 @@ Release identity: `wine-11.22-macgacha-1.3`.
 SHA-256: `a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797`.
 The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 through
 1.2 keep their own digests and are never relabeled.
+
+## Wine 11.22 version 1.4
+
+Version 1.4 keeps the host refresh for same-resolution mode requests with
+matching depth, orientation, interlace and stretch settings. It leaves the
+enumerated modes available and preserves the real resolution switch and
+restore path. Win32u caches the actual refresh, not the ignored request.
+
+The workflow defaults to 1.4 for new candidate builds. Preparing release
+assets remains disabled for 1.4 until two independent finalized builds
+match and a qualified digest is recorded. Versions 1.0 through 1.3 retain
+their pins. Live qualification still needs Genshin Impact on D3DMetal with
+the external display at 144 Hz alongside the built-in display. Check focus
+changes, no black screen or mode switch, and the FPS shown by the HUD.

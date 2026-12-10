@@ -5,6 +5,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -13,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WineReleaseTests(unittest.TestCase):
+    def test_1122_version_1_4_cannot_prepare_release_before_qualification(self):
+        result = subprocess.run(
+            [sys.executable, '-I', ROOT / 'scripts/prepare-wine-release.py',
+             'nonexistent-candidate', 'unused-output', '--release', 'wine-11.22-macgacha-1.4'],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('has no qualified archive digest', result.stderr)
+
     def test_wine1122_mapping_never_relabels_historical_release_or_accepts_paths(self):
         spec = importlib.util.spec_from_file_location('release', ROOT / 'scripts/prepare-wine-release.py')
         release = importlib.util.module_from_spec(spec)
