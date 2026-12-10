@@ -299,3 +299,21 @@ Release identity: `wine-11.22-macgacha-1.2`.
 SHA-256: `b808b5bb4d3ec49b1ca9ff5787cb885e966e155353053082470223543a4c1d2e`.
 The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 and 1.1
 keep their own digests and are never relabeled.
+
+## Wine 11.22 version 1.3
+
+Version 1.3 adds one change on top of 1.2: shared mono and stereo playback in
+`winecoreaudio.drv` uses Apple's default-output Audio Unit, so game audio
+follows the selected macOS output, for example after switching to AirPods.
+Capture, exclusive playback and playback above two channels keep their
+physical-device route. The change comes from deruta74/MacGacha#226. Every other
+file in the compatibility delta is unchanged.
+
+The manual Wine workflow built two independent SDK/Wine pairs offline from the
+same locks, produced identical finalized archives, and passed the candidate
+probe and the IOSurface queue check (run 48387129022).
+
+Release identity: `wine-11.22-macgacha-1.3`.
+SHA-256: `a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797`.
+The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 through
+1.2 keep their own digests and are never relabeled.

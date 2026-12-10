@@ -54,7 +54,7 @@
   "dlls/winebus.sys/bus_sdl.c": "8604b2419b54f01cb1f96a00fa5e44d526c8caf8dfd4892edf5455b8c965d532",
   "dlls/winebus.sys/hid.c": "f53f220e83b4e361174550263299e7c2709cafbdc6d38b4809997d89f92a2b4b",
   "dlls/winebus.sys/main.c": "8fe2f5db95adb14c897f72adad65505a61a4b3e246002586e212bb721ec2fc46",
-  "dlls/winecoreaudio.drv/coreaudio.c": "493a194fe57a39781b353e73a16e9edcea25c43a3c5d8f9fbd14a0086b02cc0e",
+  "dlls/winecoreaudio.drv/coreaudio.c": "2377c85c83345c859c0f7f349f6f8c6958cc49c4be2e53570509acb60880a15e",
   "dlls/winegstreamer/gst_private.h": "d44babf88a51d00ee09f6ac26e3ea3ab0425ecdea1a9c9749620e0ec76568002",
   "dlls/winegstreamer/main.c": "8acb5ccb15c2c13752045bc5a31a0dafa019593eaa6dd535ed20f3052ac4c163",
   "dlls/winegstreamer/media_sink.c": "c2c74cd843cfdadca7e6187cd874666b69295f82e55462d4114fd00c25229d78",
