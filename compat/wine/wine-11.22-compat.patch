@@ -17038,3 +17038,272 @@
          win = win->parent;
      return win;
  }
+--- a/dlls/winemac.drv/display.c
++++ b/dlls/winemac.drv/display.c
+@@ -47,6 +47,20 @@
+ 
+ static BOOL inited_original_display_mode;
+ 
++static BOOL display_mode_matches_descriptor(CGDisplayModeRef mode, const struct display_mode_descriptor *desc);
++
++static void get_display_mode_size(CGDisplayModeRef mode, const struct display_mode_descriptor *desc,
++                                  size_t *width, size_t *height)
++{
++    *width = CGDisplayModeGetWidth(mode);
++    *height = CGDisplayModeGetHeight(mode);
++    if (retina_enabled && display_mode_matches_descriptor(mode, desc))
++    {
++        *width *= 2;
++        *height *= 2;
++    }
++}
++
+ 
+ static int display_mode_bits_per_pixel(CGDisplayModeRef display_mode)
+ {
+@@ -91,8 +105,10 @@
+ }
+ 
+ 
+-static void display_mode_to_devmode_fields(CGDirectDisplayID display_id, CGDisplayModeRef display_mode, DEVMODEW *devmode)
+-{
++static void display_mode_to_devmode_fields(CGDirectDisplayID display_id, CGDisplayModeRef display_mode,
++                                          const struct display_mode_descriptor *desc, DEVMODEW *devmode)
++{
++    size_t width, height;
+     uint32_t io_flags;
+     double rotation;
+ 
+@@ -111,8 +127,9 @@
+     if (devmode->dmBitsPerPel)
+         devmode->dmFields |= DM_BITSPERPEL;
+ 
+-    devmode->dmPelsWidth = CGDisplayModeGetWidth(display_mode);
+-    devmode->dmPelsHeight = CGDisplayModeGetHeight(display_mode);
++    get_display_mode_size(display_mode, desc, &width, &height);
++    devmode->dmPelsWidth = width;
++    devmode->dmPelsHeight = height;
+     devmode->dmFields |= DM_PELSWIDTH | DM_PELSHEIGHT;
+ 
+     devmode->dmDisplayFlags = 0;
+@@ -692,20 +709,14 @@
+     for (i = 0; i < count; i++)
+     {
+         CGDisplayModeRef display_mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(display_modes, i);
+-        BOOL is_original = display_mode_matches_descriptor(display_mode, desc);
+         uint32_t io_flags = CGDisplayModeGetIOFlags(display_mode);
+         int mode_bpp = display_mode_bits_per_pixel(display_mode);
+-        size_t width = CGDisplayModeGetWidth(display_mode);
+-        size_t height = CGDisplayModeGetHeight(display_mode);
++        size_t width, height;
+         double refresh_rate = CGDisplayModeGetRefreshRate(display_mode);
+         if (!refresh_rate)
+             refresh_rate = 60;
+ 
+-        if (is_original && retina_enabled)
+-        {
+-            width *= 2;
+-            height *= 2;
+-        }
++        get_display_mode_size(display_mode, desc, &width, &height);
+ 
+         if (bpp != mode_bpp)
+             continue;
+@@ -734,6 +745,35 @@
+     return best_display_mode;
+ }
+ 
++struct keep_refresh_context
++{
++    CGDirectDisplayID display_id;
++    const struct display_mode_descriptor *desc;
++    DWORD bpp;
++    DEVMODEW *requested;
++};
++
++static bool keep_display_refresh(CGDisplayModeRef current_mode, void *opaque)
++{
++    struct keep_refresh_context *context = opaque;
++    DEVMODEW current = {0}, *requested = context->requested;
++
++    display_mode_to_devmode_fields(context->display_id, current_mode, context->desc, &current);
++    if (requested->dmPelsWidth != current.dmPelsWidth ||
++        requested->dmPelsHeight != current.dmPelsHeight ||
++        requested->dmBitsPerPel != current.dmBitsPerPel ||
++        context->bpp != current.dmBitsPerPel ||
++        requested->dmDisplayOrientation != current.dmDisplayOrientation ||
++        ((requested->dmDisplayFlags ^ current.dmDisplayFlags) & DM_INTERLACED) ||
++        requested->dmDisplayFixedOutput != current.dmDisplayFixedOutput ||
++        requested->dmDisplayFrequency == current.dmDisplayFrequency)
++        return false;
++
++    /* win32u writes this in/out DEVMODE to its Current cache on success. */
++    requested->dmDisplayFrequency = current.dmDisplayFrequency;
++    return true;
++}
++
+ /***********************************************************************
+  *              ChangeDisplaySettings  (MACDRV.@)
+  *
+@@ -746,22 +786,26 @@
+     CFArrayRef display_modes;
+     struct display_mode_descriptor *desc;
+     CGDisplayModeRef best_display_mode;
++    CGDirectDisplayID display_id = CGMainDisplayID();
+ 
+     TRACE("%p %s %p 0x%08x %p\n", displays, debugstr_w(primary_name), hwnd, flags, lpvoid);
+ 
+     init_original_display_mode();
+ 
+     /* TODO: support displays other than the main one */
+-    display_modes = copy_display_modes(CGMainDisplayID(), FALSE);
++    display_modes = copy_display_modes(display_id, FALSE);
+     if (!display_modes)
+         return DISP_CHANGE_FAILED;
+ 
+     bpp = get_default_bpp();
+ 
+-    desc = create_original_display_mode_descriptor(CGMainDisplayID());
++    desc = create_original_display_mode_descriptor(display_id);
+ 
+     for (mode = displays; mode->dmSize && !ret; mode = NEXT_DEVMODEW(mode))
+     {
++        struct keep_refresh_context context = {display_id, desc, (DWORD)bpp, mode};
++        DWORD requested_frequency = mode->dmDisplayFrequency;
++
+         if (wcsicmp(primary_name, mode->dmDeviceName))
+         {
+             FIXME("Changing non-primary adapter settings is currently unsupported.\n");
+@@ -788,11 +832,14 @@
+                 bpp, mode->dmDisplayFrequency);
+             ret = DISP_CHANGE_BADMODE;
+         }
+-        else if (!macdrv_set_display_mode(CGMainDisplayID(), best_display_mode))
++        else if (!macdrv_set_display_mode(display_id, best_display_mode, keep_display_refresh, &context))
+         {
+             WARN("Failed to set display mode\n");
+             ret = DISP_CHANGE_FAILED;
+         }
++        else if (mode->dmDisplayFrequency != requested_frequency)
++            TRACE("Keeping current macOS refresh rate %u Hz instead of %u Hz\n",
++                  mode->dmDisplayFrequency, requested_frequency);
+     }
+ 
+     free_display_mode_descriptor(desc);
+@@ -840,13 +887,7 @@
+         memset(devmodes + i, 0, sizeof(*devmodes));
+         devmodes[i].dmSize = sizeof(*devmodes);
+ 
+-        display_mode_to_devmode_fields(display_id, mode, devmodes + i);
+-
+-        if (retina_enabled && display_mode_matches_descriptor(mode, desc))
+-        {
+-            devmodes[i].dmPelsWidth *= 2;
+-            devmodes[i].dmPelsHeight *= 2;
+-        }
++        display_mode_to_devmode_fields(display_id, mode, desc, devmodes + i);
+     }
+     free_display_mode_descriptor(desc);
+ 
+@@ -877,6 +918,7 @@
+ {
+     CGDisplayModeRef display_mode;
+     CGDirectDisplayID display_id;
++    struct display_mode_descriptor *desc = NULL;
+ 
+     display_id = monitor->id;
+     display_mode = CGDisplayCopyDisplayMode(display_id);
+@@ -885,18 +927,9 @@
+     devmode->dmPosition.y = CGRectGetMinY(monitor->rc_monitor);
+     devmode->dmFields |= DM_POSITION;
+ 
+-    display_mode_to_devmode_fields(display_id, display_mode, devmode);
+-    if (retina_enabled)
+-    {
+-        struct display_mode_descriptor *desc = create_original_display_mode_descriptor(display_id);
+-        if (display_mode_matches_descriptor(display_mode, desc))
+-        {
+-            devmode->dmPelsWidth *= 2;
+-            devmode->dmPelsHeight *= 2;
+-        }
+-        free_display_mode_descriptor(desc);
+-    }
+-
++    if (retina_enabled) desc = create_original_display_mode_descriptor(display_id);
++    display_mode_to_devmode_fields(display_id, display_mode, desc, devmode);
++    free_display_mode_descriptor(desc);
+     CFRelease(display_mode);
+ }
+ 
+--- a/dlls/winemac.drv/macdrv_cocoa.h
++++ b/dlls/winemac.drv/macdrv_cocoa.h
+@@ -246,7 +246,8 @@
+     bool hdr_enabled;
+ };
+ 
+-extern int macdrv_set_display_mode(CGDirectDisplayID id, CGDisplayModeRef display_mode);
++extern int macdrv_set_display_mode(CGDirectDisplayID id, CGDisplayModeRef display_mode,
++                                   bool (*keep_current)(CGDisplayModeRef, void *), void *context);
+ extern int macdrv_get_gpus(struct macdrv_gpu** gpus, int* count);
+ extern void macdrv_free_gpus(struct macdrv_gpu* gpus);
+ extern int macdrv_get_adapters(uint64_t gpu_id, struct macdrv_adapter** adapters, int* count);
+--- a/dlls/winemac.drv/cocoa_app.m
++++ b/dlls/winemac.drv/cocoa_app.m
+@@ -813,6 +813,7 @@
+     }
+ 
+     - (BOOL) setMode:(CGDisplayModeRef)mode forDisplay:(CGDirectDisplayID)displayID
++         keepCurrent:(BOOL (^)(CGDisplayModeRef))keepCurrent
+     {
+         BOOL ret = FALSE;
+         NSNumber* displayIDKey = [NSNumber numberWithUnsignedInt:displayID];
+@@ -846,16 +847,19 @@
+         }
+         else
+         {
++            CGDisplayModeRef latentMode = (CGDisplayModeRef)latentDisplayModes[displayIDKey];
+             CGDisplayModeRef currentMode;
+             NSArray* modes;
+ 
+-            currentMode = CGDisplayModeRetain((CGDisplayModeRef)latentDisplayModes[displayIDKey]);
++            currentMode = CGDisplayModeRetain(latentMode);
+             if (!currentMode)
+                 currentMode = CGDisplayCopyDisplayMode(displayID);
+             if (!currentMode) // Invalid display ID
+                 return FALSE;
+ 
+-            if ([self mode:mode matchesMode:currentMode]) // Already there!
++            // A pending real mode change must still go through the normal path.
++            if ((!latentMode && keepCurrent && keepCurrent(currentMode)) ||
++                [self mode:mode matchesMode:currentMode])
+             {
+                 CGDisplayModeRelease(currentMode);
+                 return TRUE;
+@@ -2382,7 +2386,7 @@
+         for (displayID in modesToRealize)
+         {
+             CGDisplayModeRef mode = (CGDisplayModeRef)modesToRealize[displayID];
+-            [self setMode:mode forDisplay:[displayID unsignedIntValue]];
++            [self setMode:mode forDisplay:[displayID unsignedIntValue] keepCurrent:nil];
+         }
+ 
+         [self updateFullscreenWindows];
+@@ -2621,12 +2625,16 @@
+ /***********************************************************************
+  *              macdrv_set_display_mode
+  */
+-int macdrv_set_display_mode(CGDirectDisplayID displayID, CGDisplayModeRef display_mode)
++int macdrv_set_display_mode(CGDirectDisplayID displayID, CGDisplayModeRef display_mode,
++                            bool (*keep_current)(CGDisplayModeRef, void *), void *context)
+ {
+     __block int ret;
+ 
+     OnMainThread(^{
+-        ret = [[WineApplicationController sharedController] setMode:display_mode forDisplay:displayID];
++        ret = [[WineApplicationController sharedController] setMode:display_mode forDisplay:displayID
++                                                        keepCurrent:^BOOL(CGDisplayModeRef currentMode) {
++            return keep_current(currentMode, context);
++        }];
+     });
+ 
+     return ret;
