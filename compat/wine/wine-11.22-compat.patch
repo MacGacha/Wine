@@ -17257,7 +17257,7 @@
      {
          BOOL ret = FALSE;
          NSNumber* displayIDKey = [NSNumber numberWithUnsignedInt:displayID];
-@@ -846,16 +847,19 @@
+@@ -846,22 +847,28 @@
          }
          else
          {
@@ -17266,20 +17266,33 @@
              NSArray* modes;
  
 -            currentMode = CGDisplayModeRetain((CGDisplayModeRef)latentDisplayModes[displayIDKey]);
-+            currentMode = CGDisplayModeRetain(latentMode);
-             if (!currentMode)
-                 currentMode = CGDisplayCopyDisplayMode(displayID);
+-            if (!currentMode)
+-                currentMode = CGDisplayCopyDisplayMode(displayID);
++            // Compare new requests with the physical display first. Activation
++            // passes no policy callback when realizing an already queued mode.
++            currentMode = keepCurrent || !latentMode ? CGDisplayCopyDisplayMode(displayID)
++                                                     : CGDisplayModeRetain(latentMode);
              if (!currentMode) // Invalid display ID
                  return FALSE;
  
 -            if ([self mode:mode matchesMode:currentMode]) // Already there!
-+            // A pending real mode change must still go through the normal path.
-+            if ((!latentMode && keepCurrent && keepCurrent(currentMode)) ||
-+                [self mode:mode matchesMode:currentMode])
++            if ((keepCurrent && keepCurrent(currentMode)) || [self mode:mode matchesMode:currentMode])
              {
-                 CGDisplayModeRelease(currentMode);
-                 return TRUE;
-@@ -2382,7 +2386,7 @@
+-                CGDisplayModeRelease(currentMode);
+-                return TRUE;
++                if (keepCurrent)
++                    [latentDisplayModes removeObjectForKey:displayIDKey];
++                ret = TRUE;
+             }
++            else if (keepCurrent && latentMode && [self mode:mode matchesMode:latentMode])
++                ret = TRUE; // The requested resize is already queued.
+ 
+             CGDisplayModeRelease(currentMode);
++            if (ret) return TRUE;
+             currentMode = NULL;
+ 
+             modes = [self modesMatchingMode:mode forDisplay:displayID];
+@@ -2382,7 +2389,7 @@
          for (displayID in modesToRealize)
          {
              CGDisplayModeRef mode = (CGDisplayModeRef)modesToRealize[displayID];
@@ -17288,7 +17301,7 @@
          }
  
          [self updateFullscreenWindows];
-@@ -2621,12 +2625,16 @@
+@@ -2621,12 +2628,16 @@
  /***********************************************************************
   *              macdrv_set_display_mode
   */

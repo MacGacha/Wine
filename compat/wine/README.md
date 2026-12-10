@@ -64,19 +64,33 @@ session across output switches and focus changes.
 
 ## Wine 11.22 keeps the macOS refresh rate
 
-Version 1.4 accepts a listed refresh-only request without switching the
-display or capturing the other monitors (deruta74/MacGacha#237). Win32u
-gets the refresh actually in use. Wine still lists all available modes,
-and requests that change resolution keep the existing switch and restore
-behavior. The mode comparison uses Wine's Retina-adjusted dimensions.
+Version 1.4 accepts a listed refresh-only request on the Wine primary
+display without switching its mode or capturing displays (deruta74/MacGacha#237).
+Win32u gets the refresh actually in use. A new request that needs no physical
+change cancels any superseded queued mode. Wine still lists all available modes
+and preserves the existing switch and restore behavior for real resolution
+changes. The comparison uses Wine's Retina-adjusted dimensions. Wine does not
+support applying this change to a non-primary adapter.
 
-Run the policy test against the freshly prepared Wine 11.22 source tree.
-In a logged-in macOS display session, the optional packaged probe selects
-another listed refresh with the same resolution, depth and flags. It checks
-`ENUM_CURRENT_SETTINGS` before and after the request and a NULL restore
-while a native observer checks CoreGraphics modes. It uses a new prefix
-inside the output directory and only accepts a candidate built from this
-checkout's patched lock. Do not run the Windows probe on unpatched Wine.
+Run the offline policy and queued-mode sequence tests against the freshly
+prepared Wine 11.22 source tree. The optional packaged probe runs in a
+logged-in macOS display session and targets only the Wine primary display.
+It requests another listed refresh only if the requested size exactly
+matches Wine's current reported size and the depth and flags also match.
+It compares Wine's initial and final refresh readings with the native
+primary's nominal rate, truncated to an integer as Wine does. A zero or
+unknown native nominal rate is explicitly unsupported.
+
+The native observer resamples the primary immediately before the Windows
+request and again before NULL restore. It refuses to proceed if the native
+mode has changed since preflight. This narrows but cannot eliminate the race
+between the last snapshot and Wine's mode decision. A concurrent display
+change in that window can still send Wine down the real mode-set path.
+Keep the display configuration stable during the probe. The observer checks
+for unchanged native modes and zero matching reconfiguration notifications.
+It does not directly measure capture. The checker uses a fresh prefix and
+requires the candidate archive to match its receipt and the receipt to
+match this checkout's patched lock. Do not use unpatched Wine.
 
 ```sh
 python3 -I scripts/test-wine-refresh-policy.py PREPARED_WINE_SOURCE
@@ -162,11 +176,12 @@ removing it is not supported. No dSYM package is shipped. Existing dependency
 binaries retain their upstream UUIDs and bytes unless relocation is required.
 
 Build into two independent roots and compare their tar.xz bytes. The manual
-workflow enforces this comparison and uploads build evidence (public in this
-public repository). It does not upload candidate binaries/source bundles, create
-releases or change the runtime catalog. Binary distribution remains gated on
-complete dependency-source delivery. Normalized packaging alone
-does not prove compiler-level reproducibility: compare complete builds.
+workflow enforces this comparison. Its default run uploads only build evidence
+(public in this public repository). With `prepare_draft_release` explicitly
+enabled, it can attach the digest-verified binary and complete sources to a
+draft prerelease. Neither path publishes a release or changes the runtime
+catalog. Normalized packaging alone does not prove compiler-level
+reproducibility. Compare complete builds.
 
 Before publication, qualify the exact packaged binary with isolated prefix,
 font/TLS/media probes and actual DXMT/D3DMetal compositions. Prior local

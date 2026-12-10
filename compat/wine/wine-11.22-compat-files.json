@@ -65,7 +65,7 @@
   "dlls/winegstreamer/wm_reader.c": "c36284b0683eece3f7c41d696f53baa048950e4c68478d349637369797d345ad",
   "dlls/winemac.drv/Makefile.in": "f2f73e054a0fa67ca2df879de86d19247008d338893baeada595a18f5331d85f",
   "dlls/winemac.drv/cocoa_app.h": "88ee1a8b6bdf3fb7a55ef3f900e2e77cd843eb4605515d74f6d65fba7938c717",
-  "dlls/winemac.drv/cocoa_app.m": "833dc56a8a6febebd87ea4bf66a6ba2753f3be94667456294813488ce32c48a7",
+  "dlls/winemac.drv/cocoa_app.m": "91e75db203658bdcd66954232c3b5a2297d7d47d25432bb6edb3e1e49ea26f56",
   "dlls/winemac.drv/cocoa_event.h": "b1604c6d3bd7b54313c898317e0891589e63b0488ef298cb382393d1945e91b4",
   "dlls/winemac.drv/cocoa_event.m": "f709793a9c864a09b4168b25ff2fc6a4a90becb87155999737d3efea67e337b1",
   "dlls/winemac.drv/cocoa_warpconsumption.h": "8e61b1e140498979c28e92aceeca99b7a4cd02fc98311c24f5a162b28cdbfd27",

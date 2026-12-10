@@ -75,8 +75,8 @@ jobs:
       - name: Check the Wine 11.22 refresh-only policy without changing displays
         if: env.WINE_VERSION == '11.22'
         run: python3 -I scripts/test-wine-refresh-policy.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22"
-      # Evidence is public in this public repository. Do not distribute binaries
-      # or source bundles from this qualification workflow.
+      # The default run uploads public evidence only. Binary and source assets
+      # are limited to the separate opt-in, digest-gated draft step below.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: wine-build-evidence
