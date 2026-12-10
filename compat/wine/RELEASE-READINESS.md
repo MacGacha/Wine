@@ -317,3 +317,34 @@ Release identity: `wine-11.22-macgacha-1.3`.
 SHA-256: `a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797`.
 The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 through
 1.2 keep their own digests and are never relabeled.
+
+## Wine 11.22 version 1.4
+
+Version 1.4 keeps the host refresh on the Wine primary display for
+same-resolution mode requests with matching depth, orientation, interlace
+and stretch settings. A physical no-op supersedes a queued request. The
+enumerated modes remain available, and real resolution switches and
+saved-original restores still work through the existing path. Win32u
+caches the actual refresh, not the ignored request.
+
+The workflow defaults to 1.4 for new candidate builds and uploads build
+evidence only by default. The opt-in draft step verifies the qualified
+digest before attaching the binary and complete sources. Preparing release
+assets remains disabled for 1.4 until two independent finalized builds
+match and a qualified digest is recorded. Versions 1.0 through 1.3 retain
+their pins.
+
+Recorded packaged probe (2026-12-10, pre-fix candidate reviewed at
+`28d62bc`, SHA-256
+`786d65179277bdf04f77341ed418f09ce9977f078a12b4753fad305d0d5a8ffe`).
+The Wine primary at 2560×1440 and 240 Hz accepted the 180 Hz request and
+NULL restore. Wine reported 240 Hz at all three readings, both native
+display snapshots were unchanged, and the observer reported zero matching
+reconfiguration notifications. This was a primary-display probe of the
+earlier packaged candidate, not qualification of the fix-round source or
+the 1.4 release.
+
+Pending game qualification is separate. Run Genshin Impact on D3DMetal
+with the external display as the Wine primary at 144 Hz alongside the
+built-in display. Check focus changes for blackouts or mode switches and
+record the FPS shown by the HUD.

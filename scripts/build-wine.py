@@ -289,7 +289,7 @@ def prepare(lock, cache, work, bison, dependencies=None):
 
 
 def local_inputs():
-    files = [ROOT / 'scripts' / n for n in ['build-wine.py', 'check-wine.py', 'test-wine-build.py', 'test-dock-icon.py', 'build-wine-dependencies.py', 'test-wine-dependency-build.py', 'test-wine-source-preparation.py', 'test-wine-surface-queue.py']]
+    files = [ROOT / 'scripts' / n for n in ['build-wine.py', 'check-wine.py', 'test-wine-build.py', 'test-dock-icon.py', 'build-wine-dependencies.py', 'test-wine-dependency-build.py', 'test-wine-source-preparation.py', 'test-wine-surface-queue.py', 'test-wine-refresh-policy.py']]
     files += [ROOT / 'LICENSE', ROOT / 'NOTICE']
     files += [p for directory in ['compat/wine', 'compat/dock-icon'] for p in (ROOT / directory).rglob('*') if p.is_file()]
     return {p.relative_to(ROOT).as_posix(): sha(p) for p in sorted(files)}
@@ -388,7 +388,7 @@ def build(lock, cache, output, bison, dependencies=None):
     shutil.copytree(INPUTS, inputs / 'compat/wine')
     shutil.copytree(ROOT / 'compat/dock-icon', inputs / 'compat/dock-icon')
     (inputs / 'scripts').mkdir()
-    for name in ['build-wine.py', 'test-wine-build.py', 'test-dock-icon.py', 'check-wine.py', 'build-wine-dependencies.py', 'test-wine-dependency-build.py', 'test-wine-source-preparation.py', 'test-wine-surface-queue.py']:
+    for name in ['build-wine.py', 'test-wine-build.py', 'test-dock-icon.py', 'check-wine.py', 'build-wine-dependencies.py', 'test-wine-dependency-build.py', 'test-wine-source-preparation.py', 'test-wine-surface-queue.py', 'test-wine-refresh-policy.py']:
         shutil.copy2(ROOT / 'scripts' / name, inputs / 'scripts' / name)
     for name in ['LICENSE', 'NOTICE']:
         shutil.copy2(ROOT / name, inputs / name)
