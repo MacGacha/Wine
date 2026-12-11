@@ -15,14 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WineReleaseTests(unittest.TestCase):
-    def test_1122_version_1_4_cannot_prepare_release_before_qualification(self):
+    def test_unqualified_release_cannot_prepare_assets(self):
         result = subprocess.run(
             [sys.executable, '-I', ROOT / 'scripts/prepare-wine-release.py',
-             'nonexistent-candidate', 'unused-output', '--release', 'wine-11.22-macgacha-1.4'],
+             'nonexistent-candidate', 'unused-output', '--release', 'wine-11.22-macgacha-9.9'],
             capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn('has no qualified archive digest', result.stderr)
+        self.assertIn('invalid choice', result.stderr)
 
     def test_wine1122_mapping_never_relabels_historical_release_or_accepts_paths(self):
         spec = importlib.util.spec_from_file_location('release', ROOT / 'scripts/prepare-wine-release.py')
@@ -33,6 +33,10 @@ class WineReleaseTests(unittest.TestCase):
                          '4daf157d0438c014ce3d9175cdf846f36ddc7f2b3514d4180ff3602b31591423')
         self.assertEqual(release.QUALIFIED_RELEASES['wine-11.22-macgacha-1.1'],
                          '7f94d744e0337aff77041d844dbc58af50727166fc303dc6b3f8330e7171e21e')
+        self.assertEqual(release.QUALIFIED_RELEASES['wine-11.22-macgacha-1.3'],
+                         'a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797')
+        self.assertEqual(release.QUALIFIED_RELEASES['wine-11.22-macgacha-1.4'],
+                         '6788f1a311bb41bfdb9c4fa19e918155f6a866bd92ddcf95b65fceb7bfb2e7d5')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); candidate = root / 'candidate'; candidate.mkdir()
             runtime = candidate / 'wine'; (runtime / 'bin').mkdir(parents=True)

@@ -22,8 +22,9 @@ QUALIFIED_RELEASES = {
     'wine-11.22-macgacha-1.1': '7f94d744e0337aff77041d844dbc58af50727166fc303dc6b3f8330e7171e21e',
     'wine-11.22-macgacha-1.2': 'b808b5bb4d3ec49b1ca9ff5787cb885e966e155353053082470223543a4c1d2e',
     'wine-11.22-macgacha-1.3': 'a2a485c34f24217677ea2246a14513cd44ba915a91891f092596f1b55ea43797',
+    'wine-11.22-macgacha-1.4': '6788f1a311bb41bfdb9c4fa19e918155f6a866bd92ddcf95b65fceb7bfb2e7d5',
 }
-PENDING_RELEASES = ('wine-11.22-macgacha-1.4',)
+PENDING_RELEASES = ()
 
 
 def prepare(candidate, output, expected=QUALIFIED_SHA256, name=NAME):
