@@ -327,12 +327,18 @@ enumerated modes remain available, and real resolution switches and
 saved-original restores still work through the existing path. Win32u
 caches the actual refresh, not the ignored request.
 
-The workflow defaults to 1.4 for new candidate builds and uploads build
-evidence only by default. The opt-in draft step verifies the qualified
-digest before attaching the binary and complete sources. Preparing release
-assets remains disabled for 1.4 until two independent finalized builds
-match and a qualified digest is recorded. Versions 1.0 through 1.3 retain
-their pins.
+The workflow defaults to 1.4. The manual Wine workflow built two
+independent SDK/Wine pairs offline from the same locks at `77ba959`,
+produced identical finalized archives, and passed the candidate probe, the
+IOSurface queue check and the refresh-only policy check (run 48578388866,
+attempt 2; the first attempt timed out in the packaged `cmd` probe before
+any display code ran).
+
+Release identity: `wine-11.22-macgacha-1.4`.
+SHA-256: `6788f1a311bb41bfdb9c4fa19e918155f6a866bd92ddcf95b65fceb7bfb2e7d5`.
+The build receipt label stays `11.22-macgacha1-preview1`. Versions 1.0 through
+1.3 keep their own digests and are never relabeled. Version 1.3 was qualified
+but is superseded by 1.4 before catalog publication.
 
 Recorded packaged probe (2026-12-10, pre-fix candidate reviewed at
 `28d62bc`, SHA-256
@@ -344,7 +350,9 @@ reconfiguration notifications. This was a primary-display probe of the
 earlier packaged candidate, not qualification of the fix-round source or
 the 1.4 release.
 
-Pending game qualification is separate. Run Genshin Impact on D3DMetal
-with the external display as the Wine primary at 144 Hz alongside the
-built-in display. Check focus changes for blackouts or mode switches and
-record the FPS shown by the HUD.
+Game check (2026-12-10, local build of the same source, SHA-256
+`2915112c622299c895097800e353298b7ad24e9ab42d988d7497c647fedf4250`): Genshin
+Impact on D3DMetal with the external 2560×1440 display at 144 Hz as the Wine
+primary next to the built-in display. Focus changes caused no blackout and no
+mode change, macOS stayed at 144 Hz, and the Metal HUD showed the 60 FPS cap.
+Audio followed a switch to AirPods and back.
