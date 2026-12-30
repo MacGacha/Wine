@@ -39,6 +39,18 @@ evidence only. The probe additionally requires system TLS trust anchors and
 actual decoding of the synthetic two-frame H.264/MP4 fixture. These checks
 do not establish long-session gameplay, every codec or source-license review.
 
+## Wine 11.22 and Rosetta code regions
+
+When a launch supplies the graphics support library, the Wine loader
+checks for both the query and registration functions before using the
+optional API. An incomplete library leaves registration disabled. This
+prevents a call through a missing function pointer. Games that rely on
+Windows TLS semantics still need a compatible provider.
+
+Run `python3 -I scripts/test-wine-code-regions.py PREPARED_WINE_SOURCE`
+to check the loader with synthetic providers under ASan and UBSan.
+This probe does not load or package Apple graphics.
+
 ## Wine 11.22 IME input fix
 
 The compatibility delta changes `dlls/imm32/ime.c` so `ImeProcessKey` returns

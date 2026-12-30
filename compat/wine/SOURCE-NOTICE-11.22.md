@@ -13,6 +13,8 @@ in the lock. Its complete original archive accompanies the candidate sources.
 The macOS driver reconciles those changes with Wine 11.22 IOSurface rendering.
 The local candidate also forwards primary IME candidate positions and
 keeps the input method anchor in the active macOS game view.
+The loader uses the optional Rosetta code-region API only when both
+the query and registration functions are present.
 Protocol tables are regenerated from the Wine 11.22 protocol plus the retained
 extensions. The independent opt-in Dock icon patch is also applied.
 MR 11824 is already upstream. No crypt32 correction is applied.
