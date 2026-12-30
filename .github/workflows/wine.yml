@@ -68,7 +68,14 @@ jobs:
           candidate_version=$(python3 -c 'import json, os; print(json.load(open(os.environ["WINE_SOURCE_LOCK"]))["version"])')
           cmp "$RUNNER_TEMP/wine-final-a/$candidate_version.tar.xz" "$RUNNER_TEMP/wine-final-b/$candidate_version.tar.xz"
       - name: Probe the unpacked candidate
-        run: python3 -I scripts/check-wine.py "$RUNNER_TEMP/wine-final-a" "$RUNNER_TEMP/wine-probe" --deny-read "$RUNNER_TEMP/deps-a" --deny-read "$RUNNER_TEMP/deps-b"
+        run: |
+          set -euo pipefail
+          probes=(--deny-read "$RUNNER_TEMP/deps-a" --deny-read "$RUNNER_TEMP/deps-b")
+          if [[ "$WINE_VERSION" == 11.22 ]]; then probes+=(--check-ime); fi
+          python3 -I scripts/check-wine.py "$RUNNER_TEMP/wine-final-a" "$RUNNER_TEMP/wine-probe" "${probes[@]}"
+      - name: Check Wine 11.22 input method coordinates with sanitizers
+        if: env.WINE_VERSION == '11.22'
+        run: python3 -I scripts/test-wine-ime.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22"
       - name: Check the Wine 11.22 IOSurface queue
         if: env.WINE_VERSION == '11.22'
         run: python3 -I scripts/test-wine-surface-queue.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22" --sanitize-address

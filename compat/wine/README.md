@@ -48,6 +48,25 @@ A local binary-equivalent A/B restored ordinary English key messages in
 Petit Planet CN without changing the game or its prefix. Chinese composition
 and the full rebuilt runtime still require live qualification.
 
+### Candidate positioning for macOS input methods
+
+In the local 11.22 candidate, a primary candidate position or exclusion
+rectangle set by a game reaches the macOS driver even without a Windows
+caret. The driver ignores coordinates from another window. When no visible
+position is available it uses the middle of the visible game view. This
+does not change keyboard layouts, force an input method or type any text.
+
+```sh
+python3 -I scripts/test-wine-ime.py PREPARED_WINE_SOURCE
+python3 -I scripts/check-wine.py FINAL_CANDIDATE /tmp/wine-ime-probe --check-ime
+```
+
+The first test checks coordinate conversion and clipping with sanitizers.
+The second uses a hidden window and compares driver traces for composition,
+candidate point and exclusion forms. It does not exercise a real candidate
+panel. Verify Pinyin, Zhuyin and Cangjie on a visible input field in both
+windowed and fullscreen modes before qualifying the candidate for #270.
+
 ## Wine 11.22 audio follows the macOS output
 
 The compatibility delta changes `dlls/winecoreaudio.drv/coreaudio.c` so

@@ -96,6 +96,20 @@ class SourcePreparationTests(unittest.TestCase):
         self.assertIn('-    ret = TRUE; /* TODO: should be ctx->fOpen */', section)
         self.assertIn('+    ret = ctx->fOpen;', section)
 
+    def test_1122_ime_candidate_position_bound_to_mac_driver(self):
+        inputs = ROOT / 'compat/wine'
+        lock = json.loads((inputs / 'source-runtime-11.22.lock.json').read_text())['compatibility']
+        patch = (inputs / lock['patch']).read_text()
+        manifest = json.loads((inputs / lock['resultManifest']).read_text())
+        for name in ['imm32/imm.c', 'winemac.drv/ime.c', 'winemac.drv/macdrv.h', 'winemac.drv/cocoa_window.m']:
+            self.assertIn('dlls/' + name, manifest)
+        candidate = patch.split('+++ b/dlls/imm32/imm.c', 1)[1].split('--- a/', 1)[0]
+        self.assertIn('CFS_CANDIDATEPOS', candidate)
+        self.assertIn('CFS_EXCLUDE', candidate)
+        self.assertIn('!candidate->dwIndex', candidate)
+        self.assertIn('NtUserCallTwoParam_SetIMECompositionRect', candidate)
+        self.assertIn('hwnd == ime_composition_hwnd', patch)
+
     def test_1122_input_code_page_follows_the_keyboard_layout(self):
         inputs = ROOT / 'compat/wine'
         lock = json.loads((inputs / 'source-runtime-11.22.lock.json').read_text())

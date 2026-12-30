@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,16 +24,18 @@ def main():
     p.add_argument('--deny-read', type=Path, action='append', default=[], help='Additional source SDK roots denied to runtime probes')
     p.add_argument('--check-refresh', action='store_true',
                    help='Run the patched Wine 11.22 refresh probe in an interactive macOS display session')
+    p.add_argument('--check-ime', action='store_true',
+                   help='Check Wine 11.22 candidate positions in a hidden test window')
     args = p.parse_args()
     candidate = args.candidate.resolve(); output = args.output.absolute()
     if output.exists() or output.is_symlink(): raise ValueError('probe output must be absent')
     receipt = json.loads((candidate / 'receipt.json').read_text())
-    if args.check_refresh:
+    if args.check_refresh or args.check_ime:
         lock = json.loads((ROOT / 'compat/wine/source-runtime-11.22.lock.json').read_text())
         compatibility = lock['compatibility']
         build.verify(ROOT / 'compat/wine' / compatibility['patch'], compatibility['sha256'])
         if receipt['inputs'] != lock:
-            p.error('--check-refresh requires a candidate built with this checkout\'s patched Wine 11.22 lock')
+            p.error('The selected probes require a candidate built with this checkout\'s patched Wine 11.22 lock')
     package = candidate / (receipt['version'] + '.tar.xz')
     expected = (candidate / 'SHA256SUMS').read_text().split()[0]
     build.verify(package, expected)
@@ -53,7 +56,7 @@ def main():
     results = []
     source_dependencies = receipt.get('dependencyOrigin') == 'Built from pinned sources; no donor libraries'
     if source_dependencies: env['MACGACHA_REQUIRE_TRUST'] = '1'
-    def run(command, timeout=60, check=True):
+    def run(command, timeout=60, check=True, extra_env=None):
         command = list(map(str, command))
         if command[0].startswith(str(runtime)) or command[0] in (
                 str(output / 'native-probe'), str(output / 'media-probe'), str(output / 'display-mode-probe')):
@@ -61,7 +64,7 @@ def main():
             blocked = [(candidate / 'work').resolve(), Path('/opt/homebrew'), Path.home() / 'Library/Application Support/MacGacha', *[p.resolve() for p in args.deny_read]]
             profile = '(version 1) (allow default) ' + ' '.join('(deny file-read* (subpath ' + json.dumps(str(p)) + '))' for p in blocked)
             command = ['/usr/bin/sandbox-exec', '-p', profile, *command]
-        completed = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout)
+        completed = subprocess.run(command, env={**env, **(extra_env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout)
         results.append(dict(command=list(map(str, command)), exitCode=completed.returncode, output=completed.stdout))
         if check and (completed.returncode or 'Wine cannot find' in completed.stdout): raise RuntimeError(completed.stdout)
         return completed
@@ -90,6 +93,27 @@ def main():
         command = run([runtime / 'bin/wine', 'cmd', '/c', 'echo MACGACHA_PACKAGED_OK'])
         if 'MACGACHA_PACKAGED_OK' not in command.stdout: raise RuntimeError('Windows command marker missing')
         run([runtime / 'bin/wine', output / 'font-probe.exe'])
+        if args.check_ime:
+            run([mingw / 'bin/x86_64-w64-mingw32-clang', '-Wall', '-Wextra', '-Werror',
+                 ROOT / 'compat/wine/ime-probe.c', '-o', output / 'ime-probe.exe', '-limm32', '-luser32'])
+            observed = run([runtime / 'bin/wine', output / 'ime-probe.exe'], extra_env={'WINEDEBUG': '-all,+imm'})
+            # A successful ImmGetCandidateWindow only proves the form was stored.
+            # Compare all driver calls from this synthetic window, including
+            # the absence of calls for secondary indices and default forms.
+            trace = observed.stdout
+            window = re.search(r':ImmSetActiveContext \(0*([0-9a-f]+), [0-9a-f]+, 1\)', trace, re.I)
+            if not window or 'IME forms accepted' not in trace:
+                raise RuntimeError('IME probe did not activate its test context')
+            rects = re.findall(r':macdrv_SetIMECompositionRect hwnd 0x0*' + window[1] +
+                               r', rect \((-?\d+),(-?\d+)\)-\((-?\d+),(-?\d+)\)', trace, re.I)
+            if len(rects) != 3:
+                raise RuntimeError(f'Expected one composition and two candidate rectangles, got {rects}')
+            control, point, area = [tuple(map(int, r)) for r in rects]
+            x, y = control[:2]
+            if (control[2:] != (x + 1, y + 1) or point != (x + 128, y + 146, x + 129, y + 147)
+                    or area != (x + 196, y + 198, x + 208, y + 228)):
+                raise RuntimeError(f'Incorrect IME candidate coordinates: {rects}')
+            print('IME point and exclusion rectangle reached the macOS driver')
         if args.check_refresh:
             run([mingw / 'bin/x86_64-w64-mingw32-clang', '-Wall', '-Wextra', '-Werror',
                  ROOT / 'compat/wine/refresh-probe.c', '-o', output / 'refresh-probe.exe', '-luser32'])
