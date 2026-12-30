@@ -5372,7 +5372,7 @@
      }
      return build_path_and_exec( pid, BINDIR, "wineserver", argv );
  }
-@@ -981,6 +1003,68 @@
+@@ -981,6 +1003,70 @@
  #endif /* SO_DLLS_SUPPORTED */
  
  
@@ -5412,7 +5412,9 @@
 +    if (non_native_support_lib)
 +    {
 +        register_non_native_code_region = dlsym( non_native_support_lib, "register_non_native_code_region" );
-+        supports_non_native_code_regions = dlsym( non_native_support_lib, "supports_non_native_code_regions" );
++        /* A partial provider cannot register PE modules, even if it reports support. */
++        if (register_non_native_code_region)
++            supports_non_native_code_regions = dlsym( non_native_support_lib, "supports_non_native_code_regions" );
 +
 +        TRACE( "Loaded libd3dshared.dylib, does%s support non-native code regions\n",
 +                supports_non_native_code_regions ? (supports_non_native_code_regions() ? "" : " not") : " not" );
@@ -5441,7 +5443,7 @@
  static const unixlib_entry_t unix_call_funcs[] =
  {
      load_so_dll,
-@@ -991,6 +1075,9 @@
+@@ -991,6 +1077,9 @@
      unixcall_wine_server_handle_to_fd,
      unixcall_wine_spawnvp,
      system_time_precise,
@@ -5451,7 +5453,7 @@
  };
  
  
-@@ -998,6 +1085,10 @@
+@@ -998,6 +1087,10 @@
  
  static NTSTATUS wow64_load_so_dll( void *args ) { return STATUS_INVALID_IMAGE_FORMAT; }
  static NTSTATUS wow64_unwind_builtin_dll( void *args ) { return STATUS_UNSUCCESSFUL; }
@@ -5462,7 +5464,7 @@
  
  const unixlib_entry_t unix_call_wow64_funcs[] =
  {
-@@ -1009,6 +1100,9 @@
+@@ -1009,6 +1102,9 @@
      wow64_wine_server_handle_to_fd,
      wow64_wine_spawnvp,
      system_time_precise,
@@ -5472,7 +5474,7 @@
  };
  
  #endif  /* _WIN64 */
-@@ -1825,11 +1919,52 @@
+@@ -1825,11 +1921,52 @@
  /***********************************************************************
   *           start_main_thread
   */
@@ -5525,7 +5527,7 @@
      virtual_map_user_shared_data();
      init_cpu_info();
      init_files();
-@@ -1842,6 +1977,13 @@
+@@ -1842,6 +1979,13 @@
      load_ntdll();
      load_wow64_ntdll( main_image_info.Machine );
      load_apiset_dll();
@@ -5539,7 +5541,7 @@
      server_init_process_done();
  }
  
-@@ -2003,8 +2145,8 @@
+@@ -2003,8 +2147,8 @@
          memcpy( new_argv + 2, argv + 1, argc * sizeof(*argv) );
      }
  

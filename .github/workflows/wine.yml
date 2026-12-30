@@ -73,6 +73,9 @@ jobs:
           probes=(--deny-read "$RUNNER_TEMP/deps-a" --deny-read "$RUNNER_TEMP/deps-b")
           if [[ "$WINE_VERSION" == 11.22 ]]; then probes+=(--check-ime); fi
           python3 -I scripts/check-wine.py "$RUNNER_TEMP/wine-final-a" "$RUNNER_TEMP/wine-probe" "${probes[@]}"
+      - name: Check Wine 11.22 optional Rosetta callbacks with sanitizers
+        if: env.WINE_VERSION == '11.22'
+        run: python3 -I scripts/test-wine-code-regions.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22"
       - name: Check Wine 11.22 input method coordinates with sanitizers
         if: env.WINE_VERSION == '11.22'
         run: python3 -I scripts/test-wine-ime.py "$RUNNER_TEMP/wine-a/work/source-archive/wine-11.22"
