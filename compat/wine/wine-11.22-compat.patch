@@ -17320,3 +17320,150 @@
      });
  
      return ret;
+--- a/dlls/imm32/imm.c
++++ b/dlls/imm32/imm.c
+@@ -2436,6 +2436,26 @@
+ 
+     ctx->cfCandForm[candidate->dwIndex] = *candidate;
+ 
++    /* Games using their own edit controls can set just the candidate form,
++     * without a Win32 caret or a separate composition window. The macOS
++     * input context has a single inline list. Use the primary form only. */
++    if (!candidate->dwIndex && ctx->hWnd)
++    {
++        RECT rect;
++        POINT pt = candidate->ptCurrentPos;
++
++        if (candidate->dwStyle == CFS_EXCLUDE && !IsRectEmpty( &candidate->rcArea ))
++            rect = candidate->rcArea;
++        else if ((candidate->dwStyle == CFS_CANDIDATEPOS || candidate->dwStyle == CFS_EXCLUDE)
++                 && pt.x < MAXLONG && pt.y < MAXLONG)
++            SetRect( &rect, pt.x, pt.y, pt.x + 1, pt.y + 1 );
++        else
++            SetRectEmpty( &rect );
++
++        if (!IsRectEmpty( &rect ))
++            NtUserCallTwoParam( (ULONG_PTR)ctx->hWnd, (ULONG_PTR)&rect, NtUserCallTwoParam_SetIMECompositionRect );
++    }
++
+     ImmNotifyIME( himc, NI_CONTEXTUPDATED, 0, IMC_SETCANDIDATEPOS );
+     SendMessageW( ctx->hWnd, WM_IME_NOTIFY, IMN_SETCANDIDATEPOS, 1 << candidate->dwIndex );
+ 
+--- a/dlls/winemac.drv/macdrv.h
++++ b/dlls/winemac.drv/macdrv.h
+@@ -229,6 +229,8 @@
+ /* ime.c */
+ extern pthread_mutex_t ime_composition_rect_mutex;
+ extern CGRect ime_composition_rect;
++extern HWND ime_composition_hwnd;
++extern void macdrv_ime_rect_changed(void);
+ extern void macdrv_ime_set_text(HWND hwnd, CFStringRef text, bool complete,
+                                 unsigned int cursor_begin, unsigned int cursor_end, void *update);
+ 
+--- a/dlls/winemac.drv/ime.c
++++ b/dlls/winemac.drv/ime.c
+@@ -29,6 +29,7 @@
+ 
+ pthread_mutex_t ime_composition_rect_mutex = PTHREAD_MUTEX_INITIALIZER;
+ CGRect ime_composition_rect;
++HWND ime_composition_hwnd;
+ 
+ 
+ /***********************************************************************
+@@ -82,11 +83,18 @@
+  */
+ BOOL macdrv_SetIMECompositionRect( HWND hwnd, RECT rect )
+ {
++    CGRect next = cgrect_from_rect( rect );
++    BOOL changed;
++
+     TRACE( "hwnd %p, rect %s\n", hwnd, wine_dbgstr_rect( &rect ) );
+ 
+     pthread_mutex_lock( &ime_composition_rect_mutex );
+-    ime_composition_rect = cgrect_from_rect( rect );
++    changed = hwnd != ime_composition_hwnd || !CGRectEqualToRect( next, ime_composition_rect );
++    ime_composition_hwnd = hwnd;
++    ime_composition_rect = next;
+     pthread_mutex_unlock( &ime_composition_rect_mutex );
++
++    if (changed) macdrv_ime_rect_changed();
+ 
+     return TRUE;
+ }
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -310,6 +310,23 @@
+ @end
+ 
+ 
++/* Both rectangles use screen points, after Retina conversion and y flip.
++ * Some Unity fields supply no caret, or leave it on the previous monitor.
++ * Keep the native candidate panel anchored inside the current game view. */
++static NSRect ime_candidate_rect(NSRect rect, NSRect visible)
++{
++    NSRect clipped;
++    if (NSIsEmptyRect(visible)) return rect;
++    if (!NSIsEmptyRect(rect))
++    {
++        rect.size.width = MAX(1, rect.size.width);
++        rect.size.height = MAX(1, rect.size.height);
++        clipped = NSIntersectionRect(rect, visible);
++        if (!NSIsEmptyRect(clipped)) return clipped;
++    }
++    return NSMakeRect(floor(NSMidX(visible)), floor(NSMidY(visible)), 1, 1);
++}
++
+ @implementation WineBaseView
+ 
+     - (void) setRetinaMode:(BOOL)mode
+@@ -785,14 +802,25 @@
+ 
+     - (NSRect) firstRectForCharacterRange:(NSRange)aRange
+     {
+-        NSRect ret;
++        WineWindow* window = (WineWindow*)[self window];
++        NSRect ret = NSZeroRect;
++        NSRect visible = [window convertRectToScreen:[self convertRect:[self visibleRect] toView:nil]];
++        HWND hwnd = window.hwnd;
+ 
+         pthread_mutex_lock(&ime_composition_rect_mutex);
+-        ret = NSRectFromCGRect(cgrect_mac_from_win(ime_composition_rect));
++        if (hwnd && hwnd == ime_composition_hwnd)
++            ret = NSRectFromCGRect(cgrect_mac_from_win(ime_composition_rect));
+         pthread_mutex_unlock(&ime_composition_rect_mutex);
+ 
+-        [[WineApplicationController sharedController] flipRect:&ret];
+-        return ret;
++        if (!NSIsEmptyRect(ret))
++            [[WineApplicationController sharedController] flipRect:&ret];
++
++        /* Prefer the actual caret even if the view spans two displays. */
++        for (NSScreen* screen in [NSScreen screens])
++            if (NSIntersectsRect(NSIntersectionRect(ret, visible), [screen frame]))
++                return ime_candidate_rect(ret, NSIntersectionRect(visible, [screen frame]));
++        if ([window screen]) visible = NSIntersectionRect(visible, [[window screen] visibleFrame]);
++        return ime_candidate_rect(NSZeroRect, visible);
+     }
+ 
+     - (NSUInteger) characterIndexForPoint:(NSPoint)aPoint
+@@ -4089,6 +4117,20 @@
+     return ret;
+ }
+ 
++void macdrv_ime_rect_changed(void)
++{
++    /* The game may reposition its input field after setMarkedText:. Never
++     * wait for AppKit while IMM holds the Windows input context lock. */
++    static int pending;
++    if (__atomic_exchange_n(&pending, 1, __ATOMIC_ACQ_REL)) return;
++    OnMainThreadAsync(^{
++        WineWindow* window = (WineWindow*)[NSApp keyWindow];
++        __atomic_store_n(&pending, 0, __ATOMIC_RELEASE);
++        if ([window isKindOfClass:[WineWindow class]] && [[window contentView] hasMarkedText])
++            [[[window contentView] inputContext] invalidateCharacterCoordinates];
++    });
++}
++
+ void macdrv_clear_ime_text(void)
+ {
+     OnMainThreadAsync(^{
